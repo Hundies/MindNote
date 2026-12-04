@@ -1474,7 +1474,35 @@ $('#azRegion').onchange=e=>{TTS.region=(e.target.value.trim()||'eastus').toLower
     document.querySelectorAll('#pgCalc .mc-p').forEach(p=>p.hidden=p.id!=='mc'+b.dataset.k)};
 })();
 
-load();renderAll();renderVoices();loadAzList();
+// ===== 우편함: GitHub 저장소의 inbox.json에서 새 카드 자동 가져오기 =====
+async function checkInbox(){
+  let d=null;
+  try{
+    const r=await fetch('https://api.github.com/repos/Hundies/MindNote/contents/inbox.json',{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'});
+    if(r.ok)d=await r.json();
+  }catch(e){}
+  if(!d){try{const r=await fetch('inbox.json?t='+Date.now(),{cache:'no-store'});if(r.ok)d=await r.json();}catch(e){}}
+  if(!d||!Array.isArray(d.items))return;
+  S.inboxDone=S.inboxDone||[];
+  let n=0;const t=Date.now();
+  d.items.forEach((it,i)=>{
+    if(!it||!it.id||S.inboxDone.includes(it.id))return;
+    S.inboxDone.push(it.id);
+    const name=(it.cat||'미분류').trim();
+    let cat=S.cats.find(c=>c.name===name);
+    if(!cat){cat={id:uid(),name};S.cats.push(cat);}
+    const {ok}=parseBulk(it.line||'');
+    ok.forEach((x,j)=>{
+      const dup=S.cards.some(c=>c.catId===cat.id&&(x.type==='card'?c.front===x.front:c.text===x.text));
+      if(dup)return;
+      S.cards.push({id:uid(),created:t+i*10+j,known:null,catId:cat.id,note:'',...x});n++;
+    });
+  });
+  save();
+  if(n){renderAll();toast(`우편함에서 ${n}장 추가됨`);}
+}
+load();renderAll();renderVoices();loadAzList();checkInbox();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkInbox()});
 </script>
 </body>
 </html>
